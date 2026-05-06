@@ -1,0 +1,430 @@
+--[[ 
+    NayyUniversal -- ULTIMATE UNIVERSAL HUB V9 (ANTI-DETECT)
+    KODE BERSIH - TANPA ENKRIPSI - PERFORMA MAKSIMAL
+    Fitur: Advanced Aimbot, Silent Aim, Highlight ESP, Anti-Detection
+    Supported: PC & MOBILE
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local Mouse = LocalPlayer:GetMouse()
+
+-- ============================================================
+-- GLOBAL SETTINGS & STATE
+-- ============================================================
+local Settings = {
+    -- Combat
+    AimbotEnabled = false,
+    SilentAim = false,
+    TargetPart = "Head",
+    Smoothness = 0.1,
+    FOV = 150,
+    ShowFOV = true,
+    -- Visuals
+    EspEnabled = false,
+    Highlights = false,
+    Boxes = false,
+    Names = false,
+    Tracers = false,
+    Distances = false,
+    TeamCheck = false,
+    HighlightColor = Color3.fromRGB(255, 50, 50),
+    -- Movement
+    SpeedEnabled = false,
+    SpeedValue = 50,
+    JumpEnabled = false,
+    JumpValue = 100,
+    FlyEnabled = false,
+    FlySpeed = 50,
+    Noclip = false,
+    InfiniteJump = false,
+    -- Anti-Detect
+    AntiDetect = true,
+    ProtectGui = true
+}
+
+local Locking = false
+local EspObjects = {}
+
+-- = ============================================================
+-- UTILITIES
+-- ============================================================
+local function GetClosestPlayer()
+    local target = nil
+    local shortestDist = Settings.FOV
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            if Settings.TeamCheck and player.Team == LocalPlayer.Team then continue end
+            
+            local humanoid = player.Character:FindFirstChild("Humanoid")
+            local part = player.Character:FindFirstChild(Settings.TargetPart)
+            
+            if humanoid and humanoid.Health > 0 and part then
+                local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                if onScreen then
+                    local mouseLoc = UserInputService:GetMouseLocation()
+                    local dist = (Vector2.new(pos.X, pos.Y) - mouseLoc).Magnitude
+                    if dist < shortestDist then
+                        target = part
+                        shortestDist = dist
+                    end
+                end
+            end
+        end
+    end
+    return target
+end
+
+-- ============================================================
+-- ESP ENGINE (HIGHLIGHT & DRAWING)
+-- ============================================================
+local function CreateEsp(player)
+    local objects = {
+        Highlight = Instance.new("Highlight"),
+        Box = Drawing.new("Square"),
+        Name = Drawing.new("Text"),
+        Tracer = Drawing.new("Line")
+    }
+    
+    -- Highlight
+    objects.Highlight.Enabled = false
+    objects.Highlight.FillTransparency = 0.5
+    objects.Highlight.OutlineTransparency = 0
+    objects.Highlight.FillColor = Settings.HighlightColor
+    
+    -- Box
+    objects.Box.Thickness = 1
+    objects.Box.Filled = false
+    objects.Box.Color = Color3.fromRGB(255, 255, 255)
+    
+    -- Name
+    objects.Name.Size = 14
+    objects.Name.Center = true
+    objects.Name.Outline = true
+    objects.Name.Color = Color3.fromRGB(255, 255, 255)
+    
+    -- Tracer
+    objects.Tracer.Thickness = 1
+    objects.Tracer.Color = Color3.fromRGB(255, 255, 255)
+    
+    EspObjects[player] = objects
+end
+
+local function RemoveEsp(player)
+    if EspObjects[player] then
+        if EspObjects[player].Highlight then EspObjects[player].Highlight:Destroy() end
+        EspObjects[player].Box:Remove()
+        EspObjects[player].Name:Remove()
+        EspObjects[player].Tracer:Remove()
+        EspObjects[player] = nil
+    end
+end
+
+for _, v in pairs(Players:GetPlayers()) do if v ~= LocalPlayer then CreateEsp(v) end end
+Players.PlayerAdded:Connect(CreateEsp)
+Players.PlayerRemoving:Connect(RemoveEsp)
+
+-- ============================================================
+-- MAIN LOOP (COMBAT & VISUALS)
+-- ============================================================
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Thickness = 1
+FOVCircle.Transparency = 0.7
+FOVCircle.Color = Color3.fromRGB(255, 255, 255)
+
+RunService.RenderStepped:Connect(function()
+    -- FOV Update
+    FOVCircle.Visible = Settings.ShowFOV and (Settings.AimbotEnabled or Settings.SilentAim)
+    FOVCircle.Radius = Settings.FOV
+    FOVCircle.Position = UserInputService:GetMouseLocation()
+
+    -- Aimbot Logic
+    if Settings.AimbotEnabled and Locking then
+        local target = GetClosestPlayer()
+        if target then
+            Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, target.Position), Settings.Smoothness)
+        end
+    end
+
+    -- ESP Rendering
+    for player, objects in pairs(EspObjects) do
+        local char = player.Character
+        local hum = char and char:FindFirstChild("Humanoid")
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        
+        if Settings.EspEnabled and hum and hum.Health > 0 and hrp then
+            local pos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+            local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
+            
+            -- Highlight Logic
+            if Settings.Highlights then
+                objects.Highlight.Enabled = true
+                objects.Highlight.Parent = char
+                objects.Highlight.FillColor = Settings.HighlightColor
+            else
+                objects.Highlight.Enabled = false
+            end
+
+            if onScreen then
+                local size = (Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0)).Y - Camera:WorldToViewportPoint(hrp.Position + Vector3.new(0, 2.6, 0)).Y)
+                
+                if Settings.Boxes then
+                    objects.Box.Visible = true
+                    objects.Box.Size = Vector2.new(size * 0.6, size)
+                    objects.Box.Position = Vector2.new(pos.X - objects.Box.Size.X / 2, pos.Y - size / 2)
+                else objects.Box.Visible = false end
+                
+                if Settings.Names then
+                    objects.Name.Visible = true
+                    objects.Name.Text = player.Name .. (Settings.Distances and (" ["..math.floor(dist).."m]") or "")
+                    objects.Name.Position = Vector2.new(pos.X, pos.Y - size / 2 - 15)
+                else objects.Name.Visible = false end
+                
+                if Settings.Tracers then
+                    objects.Tracer.Visible = true
+                    objects.Tracer.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                    objects.Tracer.To = Vector2.new(pos.X, pos.Y)
+                else objects.Tracer.Visible = false end
+            else
+                objects.Box.Visible = false
+                objects.Name.Visible = false
+                objects.Tracer.Visible = false
+            end
+        else
+            objects.Highlight.Enabled = false
+            objects.Box.Visible = false
+            objects.Name.Visible = false
+            objects.Tracer.Visible = false
+        end
+    end
+
+    -- Movement Updates
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        local hum = LocalPlayer.Character.Humanoid
+        if Settings.SpeedEnabled then hum.WalkSpeed = Settings.SpeedValue end
+        if Settings.JumpEnabled then hum.JumpPower = Settings.JumpValue end
+        
+        if Settings.Noclip then
+            for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
+                if v:IsA("BasePart") then v.CanCollide = false end
+            end
+        end
+    end
+end)
+
+-- ============================================================
+-- ANTI-DETECTION & HOOKS
+-- ============================================================
+local function ApplyHooks()
+    if not Settings.AntiDetect then return end
+
+    local OldIndex = nil
+    OldIndex = hookmetamethod(game, "__index", function(Self, Index)
+        if not checkcaller() and Settings.SilentAim and Index == "Hit" and Self == Mouse then
+            local target = GetClosestPlayer()
+            if target then
+                return target.CFrame
+            end
+        end
+        return OldIndex(Self, Index)
+    end)
+
+    local OldNamecall = nil
+    OldNamecall = hookmetamethod(game, "__namecall", function(Self, ...)
+        local Method = getnamecallmethod()
+        if not checkcaller() and Settings.SilentAim then
+            if Method == "FindPartOnRayWithIgnoreList" or Method == "Raycast" or Method == "FindPartOnRay" then
+                -- Silent aim handling via namecall if needed
+            end
+        end
+        return OldNamecall(Self, ...)
+    end)
+end
+ApplyHooks()
+
+-- Input Listeners
+UserInputService.InputBegan:Connect(function(i, g)
+    if g then return end
+    if i.KeyCode == Enum.KeyCode.E then Locking = true end
+    if i.KeyCode == Enum.KeyCode.Space and Settings.InfiniteJump then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+    end
+end)
+UserInputService.InputEnded:Connect(function(i, g)
+    if i.KeyCode == Enum.KeyCode.E then Locking = false end
+end)
+
+-- Anti AFK
+LocalPlayer.Idled:Connect(function()
+    if Settings.AntiDetect then
+        game:GetService("VirtualUser"):CaptureController()
+        game:GetService("VirtualUser"):ClickButton2(Vector2.new())
+    end
+end)
+
+-- ============================================================
+-- UI INTERFACE
+-- ============================================================
+local gui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+gui.Name = "NayyUniversalHubV9"
+gui.ResetOnSpawn = false
+
+-- Protect GUI from detection
+if Settings.ProtectGui then
+    if gethui then
+        gui.Parent = gethui()
+    elseif syn and syn.protect_gui then
+        syn.protect_gui(gui)
+    end
+end
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 500, 0, 350)
+main.Position = UDim2.new(0.5, -250, 0.5, -175)
+main.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+main.Active = true
+main.Draggable = true
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
+
+-- Close and Minimize buttons
+local controls = Instance.new("Frame", main)
+controls.Size = UDim2.new(0, 60, 0, 25)
+controls.Position = UDim2.new(1, -70, 0, 10)
+controls.BackgroundTransparency = 1
+
+local closeBtn = Instance.new("TextButton", controls)
+closeBtn.Size = UDim2.new(0, 25, 0, 25)
+closeBtn.Position = UDim2.new(1, -25, 0, 0)
+closeBtn.Text = "x"
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+closeBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
+closeBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+Instance.new("UICorner", closeBtn)
+closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
+
+local miniBtn = Instance.new("TextButton", controls)
+miniBtn.Size = UDim2.new(0, 25, 0, 25)
+miniBtn.Position = UDim2.new(0, 0, 0, 0)
+miniBtn.Text = "-"
+miniBtn.Font = Enum.Font.GothamBold
+miniBtn.TextSize = 14
+miniBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+miniBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+Instance.new("UICorner", miniBtn)
+
+local sidebar = Instance.new("Frame", main)
+sidebar.Size = UDim2.new(0, 120, 1, 0)
+sidebar.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
+Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel", sidebar)
+title.Size = UDim2.new(1, 0, 0, 50)
+title.Text = "NAYY V9"
+title.TextColor3 = Color3.fromRGB(0, 255, 150)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+title.BackgroundTransparency = 1
+
+local container = Instance.new("Frame", main)
+container.Position = UDim2.new(0, 130, 0, 40)
+container.Size = UDim2.new(1, -140, 1, -50)
+container.BackgroundTransparency = 1
+
+local minimized = false
+miniBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    container.Visible = not minimized
+    sidebar.Visible = not minimized
+    if minimized then
+        main:TweenSize(UDim2.new(0, 500, 0, 35), "Out", "Quart", 0.3, true)
+    else
+        main:TweenSize(UDim2.new(0, 500, 0, 350), "Out", "Quart", 0.3, true)
+    end
+end)
+
+local pages = {}
+local function createPage(name)
+    local p = Instance.new("ScrollingFrame", container)
+    p.Size = UDim2.new(1, 0, 1, 0)
+    p.BackgroundTransparency = 1
+    p.Visible = false
+    p.ScrollBarThickness = 1
+    Instance.new("UIListLayout", p).Padding = UDim.new(0, 5)
+    pages[name] = p
+    return p
+end
+
+local function addToggle(page, text, flag)
+    local b = Instance.new("TextButton", page)
+    b.Size = UDim2.new(1, 0, 0, 32)
+    b.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    b.Text = "  " .. text
+    b.TextColor3 = Color3.fromRGB(220, 220, 220)
+    b.Font = Enum.Font.Gotham
+    b.TextSize = 12
+    b.TextXAlignment = Enum.TextXAlignment.Left
+    Instance.new("UICorner", b)
+    
+    local ind = Instance.new("Frame", b)
+    ind.Size = UDim2.new(0, 8, 0, 8)
+    ind.Position = UDim2.new(1, -20, 0.5, -4)
+    ind.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+    Instance.new("UICorner", ind).CornerRadius = UDim.new(1, 0)
+
+    b.MouseButton1Click:Connect(function()
+        Settings[flag] = not Settings[flag]
+        ind.BackgroundColor3 = Settings[flag] and Color3.fromRGB(0, 255, 120) or Color3.fromRGB(60, 60, 70)
+    end)
+end
+
+-- Pages
+local combat = createPage("Combat")
+addToggle(combat, "Aimbot [E]", "AimbotEnabled")
+addToggle(combat, "Silent Aim", "SilentAim")
+addToggle(combat, "Show FOV", "ShowFOV")
+addToggle(combat, "Team Check", "TeamCheck")
+
+local visual = createPage("Visuals")
+addToggle(visual, "Master ESP", "EspEnabled")
+addToggle(visual, "Highlights", "Highlights")
+addToggle(visual, "Boxes", "Boxes")
+addToggle(visual, "Names", "Names")
+addToggle(visual, "Tracers", "Tracers")
+addToggle(visual, "Distances", "Distances")
+
+local move = createPage("Movement")
+addToggle(move, "Walkspeed Hack", "SpeedEnabled")
+addToggle(move, "Jump Hack", "JumpEnabled")
+addToggle(move, "Noclip", "Noclip")
+addToggle(move, "Infinite Jump", "InfiniteJump")
+
+local misc = createPage("Misc")
+addToggle(misc, "Anti-Detect", "AntiDetect")
+addToggle(misc, "Protect GUI", "ProtectGui")
+
+local tabs = {"Combat", "Visuals", "Movement", "Misc"}
+for i, name in ipairs(tabs) do
+    local b = Instance.new("TextButton", sidebar)
+    b.Size = UDim2.new(1, 0, 0, 35)
+    b.Position = UDim2.new(0, 0, 0, 50 + (i-1)*35)
+    b.BackgroundTransparency = 1
+    b.Text = name
+    b.TextColor3 = Color3.fromRGB(200, 200, 200)
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 13
+    b.MouseButton1Click:Connect(function()
+        for k, v in pairs(pages) do v.Visible = (k == name) end
+        for _, tab in pairs(sidebar:GetChildren()) do
+            if tab:IsA("TextButton") and tab.Text ~= "NAYY V9" then tab.TextColor3 = Color3.fromRGB(200, 200, 200) end
+        end
+        b.TextColor3 = Color3.fromRGB(0, 255, 150)
+    end)
+end
+
+pages["Combat"].Visible = true
+print("Nayy Universal V9 Loaded")
